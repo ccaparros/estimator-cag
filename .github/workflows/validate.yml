@@ -1,0 +1,97 @@
+name: Validate estimador-cag
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    env:
+      LLM_PROVIDER: openai
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENAI_MODEL: gpt-4o-mini
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ANTHROPIC_MODEL: claude-haiku-4-5
+      APP_ENV: ci
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "latest"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Check folder structure
+        run: |
+          required=(
+            "app/__init__.py"
+            "app/main.py"
+            "app/config.py"
+            "app/routers/__init__.py"
+            "app/routers/estimations.py"
+            "app/services/__init__.py"
+            "app/services/llm_service.py"
+            "app/context/__init__.py"
+            "app/context/examples.py"
+            ".env.example"
+            ".gitignore"
+            "pyproject.toml"
+          )
+          for path in "${required[@]}"; do
+            if [ ! -f "$path" ]; then
+              echo "MISSING: $path"
+              exit 1
+            fi
+            echo "OK: $path"
+          done
+
+      - name: Check .env is in .gitignore
+        run: grep -q "^\.env$" .gitignore && echo "OK: .env in .gitignore"
+
+      - name: Start server in background
+        run: |
+          uv run uvicorn app.main:app --port 8099 --log-level warning &
+          echo "SERVER_PID=$!" >> "$GITHUB_ENV"
+          sleep 5
+
+      - name: Health check
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8099/health)
+          echo "GET /health → $STATUS"
+          [ "$STATUS" = "200" ] || (echo "Health check failed" && exit 1)
+
+      - name: Estimate endpoint check
+        run: |
+          TRANSCRIPTION="En la reunión con el equipo de marketing, el cliente explicó que \
+          necesita una landing page con formulario de contacto, integración con su CRM actual \
+          (HubSpot), y una sección de blog con editor WYSIWYG. El plazo sería 4 semanas y \
+          el diseño ya existe en Figma."
+
+          RESPONSE=$(curl -s -X POST http://localhost:8099/api/v1/estimate \
+            -H "Content-Type: application/json" \
+            -d "{\"transcription\": \"$TRANSCRIPTION\"}" \
+            --max-time 60)
+          echo "Response: $RESPONSE"
+
+          echo "$RESPONSE" | grep -q '"estimation"' || (echo "'estimation' key missing" && exit 1)
+          echo "$RESPONSE" | grep -q '"model"' || (echo "'model' key missing" && exit 1)
+          echo "$RESPONSE" | grep -q '"provider"' || (echo "'provider' key missing" && exit 1)
+          echo "All checks passed ✅"
+
+      - name: Stop server
+        if: always()
+        run: kill "$SERVER_PID" 2>/dev/null || true

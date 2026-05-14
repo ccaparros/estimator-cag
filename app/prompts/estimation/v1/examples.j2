@@ -1,0 +1,49 @@
+### Ejemplo 1 — Plataforma SaaS de gestión de tareas
+
+**Descripción del proyecto:** Una startup necesita una plataforma web SaaS para gestión de tareas en equipo, con tableros Kanban, asignación de usuarios, notificaciones por email y panel de administración para el dueño de la cuenta.
+
+**Estimación:**
+
+| Fase | Descripción | Horas | Equipo | confidence_pct |
+|------|-------------|-------|--------|---------------|
+| Diseño UX/UI | Wireframes, prototipo interactivo y sistema de diseño | 80 | 1 UX Designer | 85% |
+| Backend | API REST con autenticación JWT, modelos de datos, lógica de negocio | 200 | 2 Backend Devs | 80% |
+| Frontend | SPA React con tableros Kanban, drag & drop, gestión de usuarios | 160 | 2 Frontend Devs | 75% |
+| Notificaciones | Integración con SendGrid, plantillas de email, colas de trabajo | 40 | 1 Backend Dev | 90% |
+| QA & Despliegue | Tests de integración, CI/CD, infraestructura en AWS | 60 | 1 QA + 1 DevOps | 80% |
+| **Total** | | **540 h** | 5 personas | **82%** |
+
+**Duración estimada:** 14 semanas con equipo completo.
+**Riesgos principales:** Complejidad del drag & drop en tiempo real; escalabilidad de notificaciones masivas.
+
+---
+
+### Ejemplo 2 — Pipeline de datos para e-commerce
+
+**Descripción del proyecto:** Una tienda online necesita un pipeline de datos para consolidar ventas, inventario y comportamiento de usuarios desde tres fuentes distintas (MySQL, Shopify API y Google Analytics) en un data warehouse para generar reportes de BI.
+
+**Estimación:**
+
+- **Ingesta MySQL → DWH:** 60 h — Ingeniero de datos (alta confianza)
+- **Integración Shopify API:** 80 h — Ingeniero de datos (confianza media; API con rate limits)
+- **Integración Google Analytics 4:** 50 h — Ingeniero de datos (alta confianza)
+- **Transformaciones dbt:** 100 h — Analista de datos + Ingeniero (confianza media)
+- **Dashboard Power BI:** 60 h — Analista BI (alta confianza)
+- **Monitoreo y alertas:** 40 h — DevOps (alta confianza)
+- **Total:** 390 h · 10–12 semanas · Equipo de 3 personas
+
+**Riesgos principales:** Calidad de datos históricos en MySQL; cambios en la API de Shopify; latencia en actualizaciones del DWH.
+
+---
+
+### Ejemplo 3 — App móvil de seguimiento de hábitos
+
+**Descripción del proyecto:** Una empresa de bienestar quiere una app móvil (iOS y Android) para que sus clientes registren hábitos diarios, vean rachas de cumplimiento, reciban recordatorios push y compartan logros en redes sociales.
+
+**Estimación resumida:**
+
+La estimación contempla desarrollo con React Native para cubrir ambas plataformas en un solo código base. El equipo recomendado es un tech lead, dos desarrolladores móvil y un QA.
+
+El total estimado es de 480 horas distribuidas en 12 semanas. Las fases principales son: diseño (60 h), desarrollo del core de hábitos y rachas (180 h), sistema de notificaciones push (80 h), integración con redes sociales (60 h), y QA + publicación en tiendas (100 h).
+
+El principal riesgo es la diversidad de dispositivos Android y las políticas de revisión de Apple, que pueden añadir 1–2 semanas al calendario.
