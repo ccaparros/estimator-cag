@@ -1,3 +1,4 @@
+from typing import Literal
 from enum import Enum
 from pydantic import BaseModel, Field
 
@@ -22,12 +23,65 @@ class OutputFormat(str, Enum):
 
 
 class EstimationRequest(BaseModel):
-    description: str = Field(min_length=20, max_length=2000)
+    description: str = Field(min_length=20, max_length=20000)
     project_type: ProjectType
     detail_level: DetailLevel
     output_format: OutputFormat
 
 
+class ProjectMetadata(BaseModel):
+    project_name: str | None = None
+    assumed_team_size: str | None = None
+    mentioned_technologies: list[str] = Field(default_factory=list)
+    agreed_scope: str | None = None
+
+
+# ── Structured output models ──────────────────────────────────────────────────
+
+class PhaseRow(BaseModel):
+    fase: str
+    descripcion: str
+    horas: int
+    equipo: str
+    confidence_pct: int = Field(ge=0, le=100)
+
+
+class LineItem(BaseModel):
+    tarea: str
+    horas: int
+    responsable: str
+    incertidumbre: Literal["bajo", "medio", "alto"]
+
+
+class Riesgo(BaseModel):
+    descripcion: str
+    probabilidad: Literal["baja", "media", "alta"]
+    impacto: Literal["bajo", "medio", "alto"]
+
+
+class EstimationOutput(BaseModel):
+    fases: list[PhaseRow] | None = None
+    tareas: list[LineItem] | None = None
+    narrativa: str | None = None
+    total_horas: int
+    equipo_recomendado: str
+    duracion_estimada: str
+    riesgos: list[Riesgo]
+    notas: str | None = None
+
+
 class EstimationResponse(BaseModel):
-    text: str
+    output: EstimationOutput
     prompt_version: str
+    session_id: str | None = None
+    project_metadata: ProjectMetadata | None = None
+
+
+class CreateSessionResponse(BaseModel):
+    session_id: str
+
+
+class SessionStateResponse(BaseModel):
+    session_id: str
+    project_metadata: ProjectMetadata
+    history_messages: int

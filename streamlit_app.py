@@ -14,6 +14,16 @@ from app.config import settings
 
 API_BASE_URL = "http://localhost:8000"
 
+
+def create_api_session() -> str | None:
+    try:
+        response = requests.post(f"{API_BASE_URL}/api/v1/sessions", timeout=30)
+        response.raise_for_status()
+        return response.json()["session_id"]
+    except Exception as exc:
+        st.error(f"No se pudo crear la sesión conversacional: {exc}")
+        return None
+
 # ─── Configuración de página ─────────────────────────────────────────────────
 st.set_page_config(
     page_title="Estimador CAG",
@@ -24,6 +34,10 @@ st.set_page_config(
 # ─── Estado de sesión ────────────────────────────────────────────────────────
 if "last_result" not in st.session_state:
     st.session_state.last_result = None
+if "project_metadata" not in st.session_state:
+    st.session_state.project_metadata = None
+if "session_id" not in st.session_state:
+    st.session_state.session_id = create_api_session()
 
 # ─── Panel lateral ───────────────────────────────────────────────────────────
 with st.sidebar:
@@ -32,10 +46,23 @@ with st.sidebar:
         f"**Proveedor:** {settings.llm_provider}\n\n"
         f"**Modelo:** {settings.openai_model if settings.llm_provider == 'openai' else settings.anthropic_model}"
     )
+    if st.session_state.session_id:
+        st.caption(f"Sesión: `{st.session_state.session_id}`")
     st.divider()
+    if st.button("Nueva conversación", use_container_width=True):
+        st.session_state.session_id = create_api_session()
+        st.session_state.last_result = None
+        st.session_state.project_metadata = None
+        st.rerun()
+
     if st.button("🗑️ Limpiar resultado"):
         st.session_state.last_result = None
         st.rerun()
+
+    if st.session_state.project_metadata:
+        st.divider()
+        st.subheader("Project metadata")
+        st.json(st.session_state.project_metadata)
 
 # ─── Formulario principal ────────────────────────────────────────────────────
 st.title("📐 Estimador CAG")
@@ -46,6 +73,12 @@ with st.form("estimation_form"):
         "Descripción del proyecto",
         placeholder="Describe el proyecto de software que necesitas estimar (mínimo 20 caracteres)...",
         height=200,
+    )
+
+    attachments = st.file_uploader(
+        "Adjuntos",
+        type=["pdf", "docx"],
+        accept_multiple_files=True,
     )
 
     col1, col2, col3 = st.columns(3)
@@ -87,24 +120,34 @@ with st.form("estimation_form"):
     submitted = st.form_submit_button("🚀 Estimar", use_container_width=True)
 
 if submitted:
-    if len(description.strip()) < 20:
+    if not st.session_state.session_id:
+        st.error("No hay una sesión activa. Crea una nueva conversación.")
+    elif len(description.strip()) < 20:
         st.error("La descripción debe tener al menos 20 caracteres.")
     else:
-        payload = {
-            "description": description.strip(),
+        data = {
+            "transcript": description.strip(),
             "project_type": project_type,
             "detail_level": detail_level,
             "output_format": output_format,
         }
+        files = [
+            ("attachments", (file.name, file.getvalue(), file.type))
+            for file in attachments
+        ]
         with st.spinner("Generando estimación..."):
             try:
                 response = requests.post(
-                    f"{API_BASE_URL}/api/v1/estimate",
-                    json=payload,
+                    f"{API_BASE_URL}/api/v1/sessions/{st.session_state.session_id}/estimate",
+                    data=data,
+                    files=files,
                     timeout=120,
                 )
                 response.raise_for_status()
                 st.session_state.last_result = response.json()
+                st.session_state.project_metadata = st.session_state.last_result.get(
+                    "project_metadata"
+                )
             except requests.exceptions.ConnectionError:
                 st.error(
                     "No se puede conectar con el servicio IA. "
@@ -119,8 +162,38 @@ if submitted:
 # ─── Resultado ───────────────────────────────────────────────────────────────
 if st.session_state.last_result:
     result = st.session_state.last_result
+    output = result.get("output", {})
+
     st.divider()
     st.subheader("📋 Estimación generada")
     st.caption(f"Versión del prompt: `{result.get('prompt_version', '—')}`")
-    st.markdown(result.get("text", ""))
+    if result.get("session_id"):
+        st.caption(f"Sesión: `{result['session_id']}`")
+
+    # Métricas resumen
+    col_h, col_d = st.columns(2)
+    col_h.metric("Total horas", f"{output.get('total_horas', 0)} h")
+    col_d.metric("Duración estimada", output.get("duracion_estimada", "—"))
+    st.markdown(f"**Equipo recomendado:** {output.get('equipo_recomendado', '—')}")
+
+    st.divider()
+
+    # Contenido principal según formato
+    if output.get("fases"):
+        st.subheader("Fases del proyecto")
+        st.dataframe(output["fases"], use_container_width=True, hide_index=True)
+    elif output.get("tareas"):
+        st.subheader("Líneas de trabajo")
+        st.dataframe(output["tareas"], use_container_width=True, hide_index=True)
+    elif output.get("narrativa"):
+        st.markdown(output["narrativa"])
+
+    # Riesgos
+    if output.get("riesgos"):
+        st.subheader("⚠️ Riesgos")
+        st.dataframe(output["riesgos"], use_container_width=True, hide_index=True)
+
+    # Notas adicionales
+    if output.get("notas"):
+        st.info(f"📝 {output['notas']}")
 

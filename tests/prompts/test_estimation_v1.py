@@ -8,7 +8,13 @@ calling any external APIs — they run in milliseconds.
 import pytest
 
 from app.prompts.loader import render_estimation_prompt
-from app.schemas import DetailLevel, EstimationRequest, OutputFormat, ProjectType
+from app.schemas import (
+    DetailLevel,
+    EstimationRequest,
+    OutputFormat,
+    ProjectMetadata,
+    ProjectType,
+)
 
 
 def _make_request(**overrides) -> EstimationRequest:
@@ -55,3 +61,25 @@ def test_summary_level_does_not_include_assumptions_instruction():
     system, _ = render_estimation_prompt(_make_request(detail_level=DetailLevel.SUMMARY))
     # "asunciones" per phase is a detailed-only instruction
     assert "asunciones" not in system.lower()
+
+
+def test_system_prompt_includes_project_metadata_block():
+    """Session metadata must be visible in the regenerated system prompt."""
+    metadata = ProjectMetadata(
+        project_name="Atlas CRM",
+        assumed_team_size="3 devs y 1 PM",
+        mentioned_technologies=["React", "FastAPI"],
+        agreed_scope="CRM para ventas con integracion externa.",
+    )
+    system, _ = render_estimation_prompt(_make_request(), project_metadata=metadata)
+    assert "<project_metadata>" in system
+    assert "Atlas CRM" in system
+    assert "React" in system
+    assert "FastAPI" in system
+
+
+def test_system_prompt_allows_empty_project_metadata():
+    """The first turn has no known metadata, but the prompt structure remains stable."""
+    system, _ = render_estimation_prompt(_make_request(), project_metadata=None)
+    assert "<project_metadata>" in system
+    assert "</project_metadata>" in system
