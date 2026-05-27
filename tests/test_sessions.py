@@ -3,8 +3,8 @@ import pytest
 
 from app.main import app
 from app.schemas import EstimationOutput, Riesgo
+from app.services.llm_wrapper import LLMCallResult
 from app.sessions import MAX_TURNS, clear_sessions, get_session
-
 
 @pytest.fixture(autouse=True)
 def _clear_session_store():
@@ -29,6 +29,18 @@ def _estimation(total_horas: int = 120, equipo: str = "2 devs y 1 PM") -> Estima
     )
 
 
+def _llm_result(total_horas: int = 120, equipo: str = "2 devs y 1 PM") -> LLMCallResult:
+    return LLMCallResult(
+        output=_estimation(total_horas=total_horas, equipo=equipo),
+        latency_ms=120.0,
+        tokens_in=500,
+        tokens_out=200,
+        cost_usd=0.0002,
+        model="gpt-4o-mini",
+        provider="fake",
+    )
+
+
 async def _client() -> AsyncClient:
     transport = ASGITransport(app=app)
     return AsyncClient(transport=transport, base_url="http://test")
@@ -38,9 +50,8 @@ async def _client() -> AsyncClient:
 async def test_session_links_requests_and_updates_metadata(monkeypatch):
     async def fake_generate(messages):
         assert messages[0]["role"] == "system"
-        return _estimation(equipo="3 devs, 1 QA y 1 PM")
-
-    monkeypatch.setattr("app.routers.estimations.generate_estimation_from_messages", fake_generate)
+        return _llm_result(equipo="3 devs, 1 QA y 1 PM")
+    monkeypatch.setattr("app.services.estimation.generate_estimation_from_messages", fake_generate)
 
     async with await _client() as client:
         created = await client.post("/api/v1/sessions")
@@ -85,10 +96,9 @@ async def test_pdf_attachment_content_can_influence_estimation(monkeypatch):
 
     async def fake_generate(messages):
         joined = "\n".join(message["content"] for message in messages)
-        return _estimation(total_horas=180 if "HubSpot" in joined else 100)
-
-    monkeypatch.setattr("app.routers.estimations.extract_attachments_text", fake_extract)
-    monkeypatch.setattr("app.routers.estimations.generate_estimation_from_messages", fake_generate)
+        return _llm_result(total_horas=180 if "HubSpot" in joined else 100)
+    monkeypatch.setattr("app.services.estimation.extract_attachments_text", fake_extract)
+    monkeypatch.setattr("app.services.estimation.generate_estimation_from_messages", fake_generate)
 
     async with await _client() as client:
         created = await client.post("/api/v1/sessions")
@@ -113,9 +123,8 @@ async def test_pdf_attachment_content_can_influence_estimation(monkeypatch):
 async def test_conversation_history_keeps_sliding_window(monkeypatch):
     async def fake_generate(messages):
         assert len(messages) <= (MAX_TURNS * 2) + 1
-        return _estimation()
-
-    monkeypatch.setattr("app.routers.estimations.generate_estimation_from_messages", fake_generate)
+        return _llm_result()
+    monkeypatch.setattr("app.services.estimation.generate_estimation_from_messages", fake_generate)
 
     async with await _client() as client:
         created = await client.post("/api/v1/sessions")

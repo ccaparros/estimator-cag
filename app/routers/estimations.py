@@ -10,15 +10,12 @@ from app.schemas import (
     ProjectType,
     SessionStateResponse,
 )
-from app.services.attachment_service import (
-    enrich_transcript_with_attachments,
-    extract_attachments_text,
-)
-from app.services.llm_service import generate_estimation, generate_estimation_from_messages
+from app.services.estimation import EstimationService
+from app.services.llm_wrapper import generate_estimation_from_messages
 from app.sessions import create_session, get_session
 
-
 router = APIRouter()
+_estimation_service = EstimationService()
 
 
 @router.post(
@@ -44,6 +41,14 @@ async def get_conversation_session(session_id: str) -> SessionStateResponse:
         session_id=session.session_id,
         project_metadata=session.project_metadata,
         history_messages=len(session.history.messages),
+        message_count=len(session.history.messages),
+        anchors_count=len(session.anchors),
+        summary_chars=len(session.summary),
+        anchors=session.anchors,
+        summary=session.summary,
+        last_resolved_tier=session.last_resolved_tier,
+        last_tier_rule=session.last_tier_rule,
+        last_turn_observed=session.last_turn_observed,
     )
 
 
@@ -61,7 +66,9 @@ async def estimate(
 ) -> EstimationResponse:
     try:
         system, user = render_estimation_prompt(request, version=prompt_version)
-        result = await generate_estimation(system, user)
+        llm_result = await generate_estimation_from_messages(
+            [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
@@ -70,7 +77,7 @@ async def estimate(
             detail=f"Error al comunicarse con el proveedor LLM: {exc}",
         ) from exc
 
-    return EstimationResponse(output=result, prompt_version=prompt_version)
+    return EstimationResponse(output=llm_result.output, prompt_version=prompt_version)
 
 
 @router.post(
@@ -96,27 +103,15 @@ async def estimate_in_session(
         raise HTTPException(status_code=404, detail="Sesión no encontrada.")
 
     try:
-        attachments_text = await extract_attachments_text(attachments)
-        enriched_transcript = enrich_transcript_with_attachments(
-            transcript, attachments_text
-        )
-        request = EstimationRequest(
-            description=enriched_transcript,
+        return await _estimation_service.estimate_conversational(
+            session,
+            transcript=transcript,
             project_type=project_type,
             detail_level=detail_level,
             output_format=output_format,
+            prompt_version=prompt_version,
+            attachments=attachments,
         )
-        system, user = render_estimation_prompt(
-            request,
-            version=prompt_version,
-            project_metadata=session.project_metadata,
-        )
-        session.history.add_user_message(user)
-        result = await generate_estimation_from_messages(
-            session.history.to_messages_list(system)
-        )
-        session.history.add_assistant_message(result.model_dump_json())
-        project_metadata = session.update_project_metadata(enriched_transcript, result)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
@@ -124,11 +119,3 @@ async def estimate_in_session(
             status_code=502,
             detail=f"Error al comunicarse con el proveedor LLM: {exc}",
         ) from exc
-
-    return EstimationResponse(
-        output=result,
-        prompt_version=prompt_version,
-        session_id=session.session_id,
-        project_metadata=project_metadata,
-    )
-

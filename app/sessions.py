@@ -12,13 +12,28 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
-from app.schemas import EstimationOutput, ProjectMetadata
+from app.schemas import DetailLevel, EstimationOutput, ProjectMetadata, TurnObserved
 
 MAX_TURNS = 6
+ANCHOR_PATTERNS = [
+    (
+        r"(?:presupuesto|budget)(?:\s+\w+){0,4}\s*(?:de|a|:)\s*([\d.,]+\s*(?:EUR|€|USD|\$)?)",
+        "budget locked: {value}",
+    ),
+    (
+        r"(?:proyecto|producto)\s+(?:llamado|denominado)\s+([A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ -]{2,50}?)(?:\s+(?:necesita|requiere|busca)|[\.,;\n]|$)",
+        "project name: {value}",
+    ),
+    (
+        r"nombre\s+del\s+proyecto\s*[:\-]\s*([\wÁÉÍÓÚÑáéíóúñ -]{2,50}?)(?:[\.,;\n]|$)",
+        "project name: {value}",
+    ),
+]
 TECHNOLOGY_KEYWORDS = [
     "React",
     "Angular",
     "Vue",
+    "Flutter",
     "Next.js",
     "FastAPI",
     "Django",
@@ -78,6 +93,53 @@ class Session(BaseModel):
     session_id: str
     history: ConversationHistory = Field(default_factory=ConversationHistory)
     project_metadata: ProjectMetadata = Field(default_factory=ProjectMetadata)
+    turn_count: int = 0
+    anchors: list[str] = Field(default_factory=list)
+    summary: str = ""
+    last_resolved_tier: str = "standard"
+    last_tier_rule: str = "initial"
+    last_turn_observed: TurnObserved | None = None
+
+    def update_anchors(self, transcript: str) -> None:
+        for pattern, template in ANCHOR_PATTERNS:
+            match = re.search(pattern, transcript, flags=re.IGNORECASE)
+            if not match:
+                continue
+            anchor = template.format(value=match.group(1).strip(" .,:;\n\t"))
+            if anchor not in self.anchors:
+                self.anchors.append(anchor)
+
+        for technology in TECHNOLOGY_KEYWORDS:
+            if technology.lower() in transcript.lower():
+                anchor = f"stack includes {technology}"
+                if anchor not in self.anchors:
+                    self.anchors.append(anchor)
+
+    def update_summary(self, transcript: str) -> None:
+        snippet = " ".join(transcript.strip().split())[:240]
+        if not snippet:
+            return
+        if self.summary:
+            self.summary = f"{self.summary}\n- {snippet}"
+        else:
+            self.summary = snippet
+        if len(self.summary) > 4000:
+            self.summary = self.summary[-4000:]
+
+    def resolve_tier(self, *, detail_level: DetailLevel) -> None:
+        if self.turn_count <= 3:
+            self.last_resolved_tier = "standard"
+            self.last_tier_rule = "turn_count<=3"
+        elif self.turn_count <= 10:
+            self.last_resolved_tier = "extended"
+            self.last_tier_rule = "turn_count<=10"
+        else:
+            self.last_resolved_tier = "deep"
+            self.last_tier_rule = "turn_count>10"
+
+        if detail_level == DetailLevel.DETAILED:
+            self.last_resolved_tier = f"{self.last_resolved_tier}+detailed"
+            self.last_tier_rule = f"{self.last_tier_rule};detail=detailed"
 
     def update_project_metadata(
         self, transcript: str, estimation: EstimationOutput

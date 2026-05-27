@@ -26,3 +26,7 @@ env/
 # OS
 .DS_Store
 Thumbs.db
+
+# Stress test generated artifacts
+evals/stress/fixtures/*.pdf
+evals/stress/results.csv

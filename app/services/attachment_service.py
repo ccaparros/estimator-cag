@@ -10,7 +10,7 @@ from pypdf import PdfReader
 from docx import Document
 
 SUPPORTED_EXTENSIONS = {".pdf", ".docx"}
-MAX_ATTACHMENT_CHARS = 12000
+MAX_ATTACHMENT_CHARS = 60000
 
 
 async def extract_attachments_text(attachments: list[UploadFile] | None) -> str:

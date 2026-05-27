@@ -1,0 +1,12 @@
+[
+  {
+    "id": "web_saas_basic",
+    "request": {
+      "description": "Necesitamos estimar una plataforma web SaaS con autenticacion, panel admin y despliegue en Azure para 500 usuarios concurrentes.",
+      "project_type": "web_saas",
+      "detail_level": "medium",
+      "output_format": "narrative"
+    },
+    "needle": "Azure"
+  }
+]
