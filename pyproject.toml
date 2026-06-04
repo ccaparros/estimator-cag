@@ -21,4 +21,5 @@ dependencies = [
     "uvicorn[standard]>=0.46.0",
     "structlog>=25.4.0",
     "fpdf2>=2.8.3",
+    "tiktoken>=0.7.0",
 ]

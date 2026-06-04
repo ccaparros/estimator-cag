@@ -371,3 +371,77 @@ Configura los siguientes secrets en tu repositorio:
 ## Transcripción de muestra
 
 Ver [`transcription_sample.md`](transcription_sample.md) para una transcripción de ejemplo que puedes usar en las pruebas.
+
+---
+
+## Sesión 07 — Embedding pipeline
+
+### Endpoint `POST /embeddings/ingest`
+
+Recibe una lista de presupuestos históricos en formato JSON, los parte en chunks estructurales (un componente = un chunk), genera embeddings con `text-embedding-3-small` de OpenAI y devuelve los vectores en memoria.
+
+```bash
+curl -X POST http://localhost:8000/embeddings/ingest \
+  -H "Content-Type: application/json" \
+  -d @data/budgets_sample.json_wrapped
+```
+
+O usa el cuerpo directamente:
+
+```bash
+curl -X POST http://localhost:8000/embeddings/ingest \
+  -H "Content-Type: application/json" \
+  -d '{"budgets": [...]}'
+```
+
+También disponible en la Swagger UI: [http://localhost:8000/docs](http://localhost:8000/docs) → sección **embeddings**.
+
+**Response schema:**
+```json
+{
+  "chunks": [
+    {
+      "chunk_id": "BUD-2024-001::AUTH-001",
+      "text": "...",
+      "metadata": { "budget_id": "...", "component_id": "...", ... },
+      "token_count": 87,
+      "embedding": [0.012, -0.034, ...]
+    }
+  ],
+  "stats": {
+    "total_budgets": 3,
+    "total_chunks": 9,
+    "total_tokens": 1234,
+    "estimated_cost_usd": 0.0000247
+  }
+}
+```
+
+### Script `scripts/compare.py`
+
+Toma dos textos, los embeda con `text-embedding-3-small` y devuelve la similitud coseno entre ambos.
+
+**Fuera del contenedor** (requiere `.env` en la raíz del proyecto):
+
+```bash
+uv run python scripts/compare.py \
+  --text-a "OAuth 2.0 authentication backend with JWT tokens for fintech mobile app" \
+  --text-b "Authorization service using JSON Web Tokens for a banking application"
+```
+
+**Dentro del contenedor:**
+
+```bash
+docker compose exec servicio_ia python scripts/compare.py \
+  --text-a "OAuth 2.0 authentication backend with JWT tokens for fintech mobile app" \
+  --text-b "Authorization service using JSON Web Tokens for a banking application"
+```
+
+**Salida esperada:**
+```
+Text A: OAuth 2.0 authentication backend with JWT tokens for fintech mobile app
+Text B: Authorization service using JSON Web Tokens for a banking application
+Cosine similarity: 0.8XXX
+```
+
+Los resultados del sanity check con tres parejas de textos están en [`app/embedding_pipeline/SANITY_CHECK.md`](app/embedding_pipeline/SANITY_CHECK.md).

@@ -1,0 +1,125 @@
+[
+  {
+    "budget_id": "BUD-2024-001",
+    "client_metadata": {
+      "name": "FintechCorp",
+      "sector": "finance",
+      "country": "ES"
+    },
+    "project_summary": "Mobile banking API with OAuth 2.0 authentication and PSD2 compliance",
+    "main_technology": "ruby_on_rails",
+    "year": 2024,
+    "total_estimated_hours": 480,
+    "components": [
+      {
+        "component_id": "AUTH-001",
+        "name": "OAuth 2.0 authentication backend",
+        "description": "Implementation of OAuth 2.0 flows (authorization code, refresh token) with JWT-based session management, multi-tenant token isolation, and rate limiting per client.",
+        "tech_stack": ["ruby_on_rails", "postgresql", "redis"],
+        "estimated_hours": 120,
+        "complexity": "high",
+        "dependencies": []
+      },
+      {
+        "component_id": "API-002",
+        "name": "PSD2-compliant payment API",
+        "description": "REST API endpoints for initiating and confirming payment transactions following PSD2 Strong Customer Authentication (SCA) requirements, with idempotency keys and webhook delivery.",
+        "tech_stack": ["ruby_on_rails", "postgresql"],
+        "estimated_hours": 160,
+        "complexity": "high",
+        "dependencies": ["AUTH-001"]
+      },
+      {
+        "component_id": "NOTIF-003",
+        "name": "Real-time notification service",
+        "description": "WebSocket-based notification layer that pushes transaction status updates and fraud alerts to connected mobile clients, with fallback to push notifications via FCM.",
+        "tech_stack": ["ruby_on_rails", "redis", "firebase"],
+        "estimated_hours": 80,
+        "complexity": "medium",
+        "dependencies": ["API-002"]
+      }
+    ]
+  },
+  {
+    "budget_id": "BUD-2024-002",
+    "client_metadata": {
+      "name": "HealthPlus",
+      "sector": "healthcare",
+      "country": "ES"
+    },
+    "project_summary": "Patient management portal with FHIR-compliant data exchange and telemedicine video consultations",
+    "main_technology": "django",
+    "year": 2024,
+    "total_estimated_hours": 620,
+    "components": [
+      {
+        "component_id": "FHIR-001",
+        "name": "FHIR R4 data adapter",
+        "description": "Bidirectional adapter that maps internal patient records to FHIR R4 resources (Patient, Observation, Condition, MedicationRequest) and exposes a standards-compliant REST endpoint for third-party EHR integration.",
+        "tech_stack": ["django", "postgresql", "fhir.resources"],
+        "estimated_hours": 200,
+        "complexity": "high",
+        "dependencies": []
+      },
+      {
+        "component_id": "VIDEO-002",
+        "name": "Telemedicine video consultation module",
+        "description": "Integration with a WebRTC provider (Daily.co) to schedule, initiate, and record video consultations between patients and clinicians, with waiting room management and consent capture.",
+        "tech_stack": ["django", "daily.co", "celery", "redis"],
+        "estimated_hours": 180,
+        "complexity": "high",
+        "dependencies": ["FHIR-001"]
+      },
+      {
+        "component_id": "AUDIT-003",
+        "name": "HIPAA-compliant audit log",
+        "description": "Immutable append-only audit trail for all PHI access events, stored in a separate write-once table with automated monthly exports to encrypted S3 buckets for compliance reporting.",
+        "tech_stack": ["django", "postgresql", "aws_s3"],
+        "estimated_hours": 100,
+        "complexity": "medium",
+        "dependencies": []
+      }
+    ]
+  },
+  {
+    "budget_id": "BUD-2023-003",
+    "client_metadata": {
+      "name": "RetailMax",
+      "sector": "e-commerce",
+      "country": "MX"
+    },
+    "project_summary": "Multi-tenant e-commerce platform with inventory management and Stripe payment integration",
+    "main_technology": "fastapi",
+    "year": 2023,
+    "total_estimated_hours": 390,
+    "components": [
+      {
+        "component_id": "CATALOG-001",
+        "name": "Product catalog service",
+        "description": "Microservice managing product listings, variant SKUs, pricing rules, and stock levels across multiple warehouses, with Elasticsearch-backed full-text search and faceted filtering.",
+        "tech_stack": ["fastapi", "postgresql", "elasticsearch", "redis"],
+        "estimated_hours": 150,
+        "complexity": "medium",
+        "dependencies": []
+      },
+      {
+        "component_id": "PAYMENT-002",
+        "name": "Stripe payment integration",
+        "description": "Checkout session creation, webhook handling for payment_intent events, automatic retry logic for failed charges, and refund management via the Stripe API.",
+        "tech_stack": ["fastapi", "postgresql", "stripe"],
+        "estimated_hours": 100,
+        "complexity": "medium",
+        "dependencies": ["CATALOG-001"]
+      },
+      {
+        "component_id": "REPORT-003",
+        "name": "Sales analytics dashboard backend",
+        "description": "Aggregation pipeline that computes daily/weekly/monthly sales KPIs, top-selling products, and conversion funnel metrics, exposed as a GraphQL API consumed by the frontend dashboard.",
+        "tech_stack": ["fastapi", "postgresql", "graphql"],
+        "estimated_hours": 140,
+        "complexity": "medium",
+        "dependencies": ["PAYMENT-002"]
+      }
+    ]
+  }
+]
