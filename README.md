@@ -30,13 +30,26 @@ estimador-cag/
 │   │   └── llm_service.py        # Llamadas a OpenAI / Anthropic con Structured Outputs
 │   ├── prompts/
 │   │   └── estimation/v1/        # Templates Jinja2 versionados
-│   └── context/
-│       └── examples.py           # Ejemplos estáticos inyectados en el prompt (CAG)
+│   ├── context/
+│   │   └── examples.py           # Ejemplos estáticos inyectados en el prompt (CAG)
+│   ├── embedding_pipeline/
+│   │   ├── chunker.py            # JSONStructuralChunker (1 BudgetComponent → 1 Chunk)
+│   │   ├── embedder.py           # OpenAIEmbedder (text-embedding-3-small, batched)
+│   │   ├── router.py             # POST /embeddings/ingest y /embeddings/search
+│   │   └── schemas.py            # Modelos Pydantic del pipeline (request/response)
+│   └── db/
+│       ├── models.py             # Modelos SQLAlchemy: Document, Chunk (pgvector)
+│       └── session.py            # Engine async + factory de sesiones (DATABASE_URL)
+├── alembic/                      # Migraciones (plantilla async, tipo `vector` registrado)
+│   └── versions/0001_initial_schema.py
 ├── streamlit_app.py              # Interfaz web con formulario tipado
 ├── tests/
 │   ├── prompts/test_estimation_v1.py   # Tests de renderizado Jinja2 (sin LLM)
 │   └── test_sessions.py               # Tests de sesiones con cliente ASGI falso
+├── query_examples.py             # Cinco queries representativas contra POST /search
 ├── transcription_sample.md       # Transcripción de muestra para pruebas manuales
+├── docker-compose.yml            # Servicios: postgres (pgvector) + ai_service
+├── Dockerfile                    # Imagen del servicio IA (uv + uvicorn)
 ├── .env.example                  # Plantilla de variables de entorno
 └── pyproject.toml
 ```
@@ -72,10 +85,22 @@ Variables disponibles:
 | `ANTHROPIC_API_KEY` | API key de Anthropic | — |
 | `ANTHROPIC_MODEL` | Modelo de Anthropic | `claude-haiku-4-5` |
 | `APP_ENV` | Entorno de ejecución | `development` |
+| `DATABASE_URL` | Cadena de conexión async a Postgres (SQLAlchemy + asyncpg) | `postgresql+asyncpg://estimator:estimator@localhost:5432/estimator` |
 
 ## Cómo levantar el servicio
 
-### API (FastAPI + uvicorn)
+### Con Docker Compose (recomendado — incluye Postgres + pgvector)
+
+```bash
+docker compose up -d postgres        # 1. Levanta la base de datos
+docker compose run --rm ai_service alembic upgrade head   # 2. Aplica migraciones
+docker compose up -d ai_service      # 3. Levanta la API
+```
+
+La API queda disponible en `http://localhost:8000` y Postgres en `localhost:5432`
+(usuario/clave/BD: `estimator` / `estimator` / `estimator`).
+
+### API (FastAPI + uvicorn, fuera de Docker)
 
 ```bash
 uv run uvicorn app.main:app --reload
@@ -83,6 +108,9 @@ uv run uvicorn app.main:app --reload
 
 La API queda disponible en `http://localhost:8000`.  
 Documentación interactiva: `http://localhost:8000/docs`
+
+> Requiere un Postgres con pgvector accesible en `DATABASE_URL` (puedes usar
+> `docker compose up -d postgres` y dejar el resto del stack corriendo localmente).
 
 ### Interfaz web (Streamlit)
 
@@ -376,72 +404,107 @@ Ver [`transcription_sample.md`](transcription_sample.md) para una transcripción
 
 ## Sesión 07 — Embedding pipeline
 
-### Endpoint `POST /embeddings/ingest`
+La sesión 07 introdujo el chunker estructural (`JSONStructuralChunker`, un `BudgetComponent` → un `Chunk`) y el embedder `OpenAIEmbedder` (`text-embedding-3-small`, 1536 dimensiones, batch de hasta 100 textos por llamada). Ambos siguen siendo el corazón del pipeline; la sesión 08 (más abajo) los conecta a una base de datos persistente en lugar de devolver los vectores en la respuesta HTTP.
 
-Recibe una lista de presupuestos históricos en formato JSON, los parte en chunks estructurales (un componente = un chunk), genera embeddings con `text-embedding-3-small` de OpenAI y devuelve los vectores en memoria.
+Los resultados del sanity check inicial de similitud coseno (tres parejas de textos) están en [`app/embedding_pipeline/SANITY_CHECK.md`](app/embedding_pipeline/SANITY_CHECK.md).
+
+## Sesión 08 — Persistencia con pgvector y búsqueda semántica
+
+### Stack
+
+- **PostgreSQL 16 + pgvector** (`pgvector/pgvector:pg16`) como servicio `postgres` en `docker-compose.yml`.
+- **SQLAlchemy 2.0 (async) + asyncpg** como capa de acceso a datos (`app/db/session.py`, `app/db/models.py`).
+- **Alembic** (plantilla async) para migraciones versionadas (`alembic/`).
+- **pgvector** (paquete Python) registra el tipo `Vector` en SQLAlchemy y expone `cosine_distance`, `l2_distance`, `max_inner_product` como métodos del ORM.
+
+### Levantar la base de datos
+
+```bash
+docker compose up -d postgres
+docker compose exec postgres psql -U estimator -d estimator -c "SELECT version();"
+```
+
+### Migraciones
+
+```bash
+docker compose run --rm ai_service alembic upgrade head
+```
+
+La migración `0001_initial_schema` crea la extensión `vector` y las tablas `documents` y `chunks` (ver justificación de diseño más abajo).
+
+### Endpoint `POST /embeddings/ingest` (refactorizado)
+
+Recibe **un** presupuesto histórico, verifica que `source_path` no esté ya ingestado, lo trocea con el chunker estructural, embeda todos los chunks en una sola llamada batch a OpenAI y persiste `document` + `chunks` en una única transacción async.
 
 ```bash
 curl -X POST http://localhost:8000/embeddings/ingest \
   -H "Content-Type: application/json" \
-  -d @data/budgets_sample.json_wrapped
+  -d '{
+        "source_path": "data/budgets/budget_2024_q1_fintech.json",
+        "document_type": "historical_budget",
+        "content": { "budget_id": "BUD-2024-001", "...": "..." }
+      }'
 ```
 
-O usa el cuerpo directamente:
-
-```bash
-curl -X POST http://localhost:8000/embeddings/ingest \
-  -H "Content-Type: application/json" \
-  -d '{"budgets": [...]}'
-```
-
-También disponible en la Swagger UI: [http://localhost:8000/docs](http://localhost:8000/docs) → sección **embeddings**.
-
-**Response schema:**
+**Response (200 OK):**
 ```json
 {
-  "chunks": [
-    {
-      "chunk_id": "BUD-2024-001::AUTH-001",
-      "text": "...",
-      "metadata": { "budget_id": "...", "component_id": "...", ... },
-      "token_count": 87,
-      "embedding": [0.012, -0.034, ...]
-    }
-  ],
-  "stats": {
-    "total_budgets": 3,
-    "total_chunks": 9,
-    "total_tokens": 1234,
-    "estimated_cost_usd": 0.0000247
-  }
+  "document_id": 42,
+  "chunks_created": 17,
+  "embedding_dimension": 1536,
+  "ingestion_time_ms": 1240
 }
 ```
 
-### Script `scripts/compare.py`
+**Response (409 Conflict)** si `source_path` ya existe:
+```json
+{ "detail": "Document already ingested", "document_id": 42 }
+```
 
-Toma dos textos, los embeda con `text-embedding-3-small` y devuelve la similitud coseno entre ambos.
+### Endpoint `POST /search` (nuevo)
 
-**Fuera del contenedor** (requiere `.env` en la raíz del proyecto):
+Embeda la query con el mismo modelo usado en la ingesta (`text-embedding-3-small`) y devuelve los `k` chunks más cercanos por **distancia coseno**, vía `Chunk.embedding.cosine_distance(query_vector)` ordenado ascendentemente (sequential scan — sin índice vectorial, ver justificación abajo).
 
 ```bash
-uv run python scripts/compare.py \
-  --text-a "OAuth 2.0 authentication backend with JWT tokens for fintech mobile app" \
-  --text-b "Authorization service using JSON Web Tokens for a banking application"
+curl -X POST http://localhost:8000/embeddings/search \
+  -H "Content-Type: application/json" \
+  -d '{"query": "REST API with OAuth authentication for fintech sector", "k": 5}'
 ```
 
-**Dentro del contenedor:**
+```json
+{
+  "query": "REST API with OAuth authentication for fintech sector",
+  "k": 5,
+  "search_time_ms": 87,
+  "results": [
+    {
+      "chunk_id": 156,
+      "document_id": 12,
+      "chunk_type": "budget_component",
+      "content": "Backend service implementation with JWT-based authentication...",
+      "distance": 0.231,
+      "metadata": { "budget_id": "...", "client_sector": "fintech", "...": "..." }
+    }
+  ]
+}
+```
+
+### Script `query_examples.py`
+
+Reemplaza `scripts/compare.py` (que medía similitud entre pares de textos sueltos): invoca `/embeddings/search` directamente sobre la app FastAPI (vía `httpx.ASGITransport`, sin necesitar el servidor levantado por separado) con cinco queries que ejercitan el corpus desde ángulos distintos — componente directo conocido, reformulación semántica, dominio distinto, consulta ambigua y consulta técnica muy específica — e imprime el top-5 de cada una con `chunk_id`, `distance`, `chunk_type` y un preview del contenido.
 
 ```bash
-docker compose exec servicio_ia python scripts/compare.py \
-  --text-a "OAuth 2.0 authentication backend with JWT tokens for fintech mobile app" \
-  --text-b "Authorization service using JSON Web Tokens for a banking application"
+docker compose run --rm ai_service python query_examples.py
 ```
 
-**Salida esperada:**
-```
-Text A: OAuth 2.0 authentication backend with JWT tokens for fintech mobile app
-Text B: Authorization service using JSON Web Tokens for a banking application
-Cosine similarity: 0.8XXX
-```
+La salida de una ejecución contra el corpus de ejemplo está en [`output_examples.txt`](output_examples.txt).
 
-Los resultados del sanity check con tres parejas de textos están en [`app/embedding_pipeline/SANITY_CHECK.md`](app/embedding_pipeline/SANITY_CHECK.md).
+### Decisiones de schema
+
+**(a) Dos tablas (`documents` y `chunks`) en vez de una.** Un presupuesto produce N chunks; una sola tabla obligaría a duplicar la metadata del documento (sector, tecnología, fecha de ingesta...) en cada fila, lo que rompe la integridad referencial y desperdicia espacio. Con dos tablas y `ON DELETE CASCADE`, borrar un `document` elimina automáticamente todos sus `chunks` sin lógica adicional, y un mismo documento puede crecer o encogerse en número de chunks sin tocar su fila padre.
+
+**(b) `metadata` como JSONB en ambas tablas, no columnas tipadas.** Los campos estables y consultados con frecuencia (`document_type`, `chunk_type`, fechas) viven en columnas tipadas, indexables y validables por el esquema. Pero la metadata que el chunker puede enriquecer con el tiempo —tags, scope, tecnologías mencionadas, sector del cliente— es variable y no queremos migrar el esquema cada vez que aparece una clave nueva. JSONB permite esa flexibilidad y el índice GIN (`ix_chunks_metadata_gin`) habilita consultas eficientes por claves arbitrarias (`metadata->>'sector' = 'fintech'`) sin pagar el coste de un sequential scan sobre texto.
+
+**(c) `cosine_distance` (operador `<=>`) y no `l2_distance` ni `max_inner_product`.** Los embeddings de `text-embedding-3-small` vienen normalizados por OpenAI, así que distancia coseno y producto interno son matemáticamente equivalentes para rankear resultados — la elección no cambia el orden. Se eligió coseno por ser la convención más extendida en literatura y tooling RAG (más legible para quien lea el código o el plan de ejecución), y, sobre todo, porque cuando en directo se añada un índice HNSW con `vector_cosine_ops`, el operador de la query y la *operator class* del índice deben coincidir: si no coinciden, Postgres ignora el índice silenciosamente y cae a sequential scan sin avisar. Usar `cosine_distance` desde ya deja la query alineada con el índice que se construirá después.
+
+**(d) Deliberadamente no hay índice vectorial todavía.** Sin índice, Postgres resuelve la query con un sequential scan completo sobre `chunks.embedding`. Para el volumen de este ejercicio (decenas de documentos, cientos de chunks) eso es perfectamente aceptable — el endpoint responde en cientos de ms — y es precisamente el baseline que se necesita para medir, en directo, el impacto real de añadir un índice HNSW o IVFFlat (en latencia, en el plan de ejecución `EXPLAIN ANALYZE`, y en el riesgo de que la query "pierda" el índice por una *operator class* incompatible). Construir el índice ahora habría anticipado la mitad del valor de esa sesión.

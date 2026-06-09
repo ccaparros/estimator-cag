@@ -19,5 +19,11 @@ class Settings(BaseSettings):
     # App
     app_env: str = Field(default="development", alias="APP_ENV")
 
+    # Database
+    database_url: str = Field(
+        default="postgresql+asyncpg://estimator:estimator@localhost:5432/estimator",
+        alias="DATABASE_URL",
+    )
+
 
 settings = Settings()
