@@ -1,0 +1,19 @@
+Reunión inicial — Cliente: NeoBank Digital (sector fintech)
+Participantes: CTO (cliente), Tech Lead (proveedor)
+Duración: 35 min
+
+CLIENTE: Os cuento sin rodeos lo que necesitamos. Somos un neobanco y queremos sacar
+una API de banca móvil. El núcleo es la autenticación: necesitamos OAuth 2.0 con tokens
+JWT, refresh tokens y aislamiento de sesión por cliente. Eso es lo primero y lo más crítico.
+
+PROVEEDOR: Entendido. ¿Hay requisitos regulatorios?
+
+CLIENTE: Sí, tenemos que cumplir PSD2. Los pagos necesitan Strong Customer Authentication,
+con claves de idempotencia y entrega por webhook. Trabajamos sobre Ruby on Rails y PostgreSQL,
+y usamos Redis para rate limiting. No queremos cambiar de stack.
+
+PROVEEDOR: ¿Algo más en este primer alcance?
+
+CLIENTE: Una capa de notificaciones en tiempo real para avisos de transacción y alertas de
+fraude, vía WebSocket con fallback a push. Pero lo prioritario es auth y la API de pagos PSD2.
+El sector es banca, el equipo asume perfil senior y el plazo objetivo son cuatro meses.

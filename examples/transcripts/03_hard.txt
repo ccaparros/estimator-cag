@@ -1,0 +1,39 @@
+Reunión de alcance — Cliente: MediForma (sector salud/formación)
+Participantes: Director médico (cliente), Directora de marketing (cliente), Consultor (proveedor)
+Duración: 60 min
+
+DIRECTOR: Queremos una plataforma de formación para profesionales sanitarios. Cursos, vídeos,
+exámenes y certificados. Algo tipo academia online, pero seria, con acreditación.
+
+MARKETING: Yo lo veo más como una comunidad. Un sitio donde los médicos interactúen, compartan
+casos, con foros y mensajería. La formación es secundaria, lo importante es la comunidad y captar
+leads para nuestros congresos.
+
+DIRECTOR: No, la formación es el core. Si no hay acreditación oficial, esto no le interesa a nadie.
+Necesitamos integración con el sistema de créditos de formación continuada.
+
+MARKETING: Pero eso es carísimo y lento. Empecemos por algo que genere tráfico. Un blog potente,
+SEO, newsletter... y luego ya vemos.
+
+CONSULTOR: ¿Habría datos clínicos de pacientes en la plataforma?
+
+DIRECTOR: A ver, idealmente sí. Querríamos que los médicos pudieran subir casos reales,
+anonimizados claro, con imágenes médicas. Eso sería el valor diferencial. Aunque eso nos mete en
+temas de protección de datos serios, ¿no? Quizá para una fase 2.
+
+MARKETING: O fase 3. O nunca. Yo insisto: lo urgente es marketing y captación. Pongamos un
+formulario, integración con nuestro CRM, y a correr.
+
+DIRECTOR: Pero entonces no es una plataforma de formación, es una landing. No nos aclaramos.
+
+MARKETING: Es que dependemos de la subvención. Si nos dan la ayuda europea, hacemos la plataforma
+completa con acreditación. Si no, hacemos solo la parte de marketing. No lo sabremos hasta
+septiembre.
+
+DIRECTOR: Y técnicamente, no sé, ¿esto se hace con WordPress o hace falta algo a medida? Nos han
+dicho de todo. Uno nos dijo que con un Moodle ya valía.
+
+CONSULTOR: Depende mucho del alcance final que cerréis.
+
+DIRECTOR: Ya, ese es el problema, que no lo tenemos cerrado. Dadnos vuestra opinión y unos números
+orientativos para las dos opciones, y según la subvención decidimos.
