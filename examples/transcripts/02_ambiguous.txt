@@ -1,0 +1,39 @@
+Reunión exploratoria — Cliente: Cooperativa agrícola "La Vega" (sector agroalimentario)
+Participantes: Gerente (cliente), Responsable de operaciones (cliente), Consultor (proveedor)
+Duración: 50 min
+
+GERENTE: Gracias por venir. La verdad es que no tenemos del todo claro qué queremos, por eso
+os hemos llamado. Llevamos años con hojas de Excel y WhatsApp para todo y eso ya no se sostiene.
+Los socios se quejan, el relevo generacional aprieta y queremos "dar el salto digital", como dicen.
+
+CONSULTOR: ¿Qué es lo que más os duele hoy?
+
+RESPONSABLE: Mira, es un poco de todo. Tenemos el tema de la trazabilidad de los lotes, que
+nos lo piden cada vez más los clientes grandes. Luego está la facturación a los socios, que la
+lleva Marisa a mano y es un caos cuando se pone enferma. Y mi cuñado, que entiende de esto, dice
+que deberíamos tener "una app", pero no sabemos muy bien para qué exactamente.
+
+GERENTE: A mí lo de la app me suena a gasto. Lo que sí veo claro es que necesitamos que los socios
+puedan entrar a una especie de portal y ver sus liquidaciones, lo que han entregado, lo que se les
+debe. Algo sencillo. Y que puedan pagar las cuotas ahí mismo, sin venir a la oficina.
+
+CONSULTOR: ¿Pagos online entonces?
+
+GERENTE: Pues sí, supongo. Que metan la tarjeta y listo. Eso sería un puntazo. Aunque no sé si
+los socios mayores lo usarían, eh. Igual hay que pensarlo.
+
+RESPONSABLE: Y avisos. Que les llegue un mensaje cuando hay una liquidación nueva o cuando vence
+una cuota. Ahora lo hacemos por el grupo de WhatsApp y se pierde todo.
+
+GERENTE: Eso, notificaciones. Y ya puestos, que el sistema sea moderno, que no se nos quede viejo
+en dos años. Hemos oído que ahora todo el mundo usa no-sé-qué de la nube. Nosotros de tecnología
+no entendemos, confiamos en vosotros.
+
+CONSULTOR: ¿Tenéis algún sistema actual del que haya que migrar datos?
+
+RESPONSABLE: Hombre, los Excel. Veinte años de Excel. Y un programa de contabilidad viejo, el
+ContaPlus de toda la vida. No sé si eso se puede conectar o no.
+
+GERENTE: En resumen: queremos algo que nos quite trabajo manual, que dé buena imagen a los socios
+y que esté listo para la campaña de la aceituna, que empieza en otoño. El presupuesto... bueno,
+ya hablaremos, pero no somos una multinacional.
