@@ -1,0 +1,71 @@
+==============================================================================
+SESSION 14 — SUPERVISOR MULTI-AGENT RUN
+==============================================================================
+
+ROUTING (supervisor decisions)
+------------------------------------------------------------------------------
+  1. supervisor → requirements_extractor   [llm]  The transcript is available but no requirements or components are extracted yet, making th
+  2. supervisor → budget_searcher          [llm]  We have components from the requirements extraction, and we need budget matches for those 
+  3. supervisor → estimate_generator       [llm]  The state has budget_matches for 7 components but no estimate produced yet, so the estimat
+  4. supervisor → coherence_validator      [llm]  The estimate has been produced but not validated, so coherence_validator is needed to run 
+  5. supervisor → finish                   [llm]  The estimate has been produced and validated, so the process is complete.
+
+TOOL PRIVILEGE (declared allowlists)
+------------------------------------------------------------------------------
+  supervisor               : (no tools)
+  requirements_extractor   : (no tools)
+  budget_searcher          : search_budgets
+  estimate_generator       : derive_task_hours
+  coherence_validator      : validate_estimate
+
+AUDIT TRAIL (agent_contributions)
+------------------------------------------------------------------------------
+  [  ok  ] requirements_extractor   extract_requirements         12 requirements extracted from the transcript                (-, 2421ms)
+  [  ok  ] requirements_extractor   classify_components          10 components: Telemetry Data Collection, Encryptions and Ke (-, 1995ms)
+  [  ok  ] budget_searcher          tool:search_budgets          2 historical items for 'Telemetry Data Collection (backend)' (0b9c8325b9a6, 0ms)
+  [  ok  ] budget_searcher          tool:search_budgets          2 historical items for 'Encryptions and Key Management (back (a84f3ce99dfc, 0ms)
+  [  ok  ] budget_searcher          tool:search_budgets          1 historical items for 'Hardware Integration (integration)'; (e49ceca7a0c9, 0ms)
+  [  ok  ] budget_searcher          tool:search_budgets          1 historical items for 'Traffic Reporting Interface (fronten (9d7eb1abf7da, 0ms)
+  [  ok  ] budget_searcher          tool:search_budgets          no historical items for 'User Interface and Display (fronten (4d74e4dd36f9, 0ms)
+  [  ok  ] budget_searcher          tool:search_budgets          no historical items for 'Platform Certification (infrastruct (0b9f43507a6a, 0ms)
+  [  ok  ] budget_searcher          tool:search_budgets          no historical items for 'Multilingual Support (frontend)'    (9218e92f54e0, 0ms)
+  [  ok  ] budget_searcher          tool:search_budgets          1 historical items for 'Biometric Identification System (fro (cd92920ef2b4, 0ms)
+  [  ok  ] budget_searcher          tool:search_budgets          2 historical items for 'User and Role Management (backend)'; (4eb5acb9540d, 0ms)
+  [  ok  ] budget_searcher          tool:search_budgets          2 historical items for 'Activity Reporting (analytics)'; hou (d7c5541d6cb6, 0ms)
+  [  ok  ] estimate_generator       tool:derive_task_hours       'Telemetry Data Collection': 1045h (reliability 0.45) from 2 (591516911e18, 0ms)
+  [  ok  ] estimate_generator       tool:derive_task_hours       'Encryptions and Key Management': 1045h (reliability 0.45) f (e5af5f722d48, 0ms)
+  [  ok  ] estimate_generator       tool:derive_task_hours       'Hardware Integration': 860h (reliability 0.5) from 1 analog (949072742105, 0ms)
+  [  ok  ] estimate_generator       tool:derive_task_hours       'Traffic Reporting Interface': 430h (reliability 0.5) from 1 (b9077d96a1d3, 0ms)
+  [  ok  ] estimate_generator       tool:derive_task_hours       'Biometric Identification System': 430h (reliability 0.5) fr (3ebe90dd4977, 0ms)
+  [  ok  ] estimate_generator       tool:derive_task_hours       'User and Role Management': 1045h (reliability 0.45) from 2  (a51a4096edc4, 0ms)
+  [  ok  ] estimate_generator       tool:derive_task_hours       'Activity Reporting': 488h (reliability 0.483) from 2 analog (2b7ad5ca8ec1, 0ms)
+  [  ok  ] estimate_generator       consolidate_estimate         total 709d over 10 components (confidence medium)            (-, 3861ms)
+  [  ok  ] coherence_validator      tool:validate_estimate       3 issue(s) found                                             (020d240e331f, 0ms)
+  [  ok  ] human                    review_decision              human approve: auto-approved by the S14 runner               (-, -)
+
+HUMAN REVIEW
+------------------------------------------------------------------------------
+  triggered: YES
+    - confidence 0.12 is below the 0.65 threshold
+  decision : approve
+
+ESTIMATE
+------------------------------------------------------------------------------
+  Telemetry Data Collection [backend]                  144d
+  Encryptions and Key Management [backend]             144d
+  Hardware Integration [integration]                   108d
+  Traffic Reporting Interface [frontend]                54d
+  User Interface and Display [frontend]      — (unbudgeted)
+  Platform Certification [infrastructure]    — (unbudgeted)
+  Multilingual Support [frontend]            — (unbudgeted)
+  Biometric Identification System [frontend]              54d
+  User and Role Management [backend]                   144d
+  Activity Reporting [analytics]                        61d
+  TOTAL                                                709d
+  status = validated · model confidence = medium
+
+ISSUES
+------------------------------------------------------------------------------
+  - 'User Interface and Display [frontend]' has no historical reference (unbudgeted).
+  - 'Platform Certification [infrastructure]' has no historical reference (unbudgeted).
+  - 'Multilingual Support [frontend]' has no historical reference (unbudgeted).
